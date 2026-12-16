@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# spinoff.sh - side threads for a Claude Code conversation.
+#   spinoff.sh new <parent-session-id> <slug> <brief-file>   fork the session, open it
+#   spinoff.sh list [session-id]                              show side threads + status
+set -euo pipefail
+
+# The folder a session belongs to is the one it was started in, which is not
+# always the shell's current directory (Claude may have cd'd into a subfolder).
+# A fork saved under any other folder cannot be opened by the editor.
+session_root() {
+  python3 -I - "$1" <<'PY'
+import glob, json, os, re, sys
+hits = glob.glob(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects/*/%s.jsonl" % sys.argv[1]))
+if not hits:
+    sys.exit(1)
+want = os.path.basename(os.path.dirname(hits[0]))
+first = None
+for line in open(hits[0], errors="replace"):
+    try:
+        cwd = json.loads(line).get("cwd")
+    except Exception:
+        continue
+    if not cwd:
+        continue
+    first = first or cwd
+    if re.sub(r"[^A-Za-z0-9]", "-", cwd) == want:
+        print(cwd)
+        sys.exit(0)
+if first:
+    print(first)
+else:
+    sys.exit(1)
+PY
+}
+
+DIR=".claude/side-threads"
+
+# Prints the link scheme of the Zed Tabs app this session runs in, if any.
+zed_tabs_scheme() {
+  [ -n "${SPINOFF_ZED_SCHEME:-}" ] && { echo "$SPINOFF_ZED_SCHEME"; return 0; }
+  case "${__CFBundleIdentifier:-}" in
+    dev.zed.Zed-Dev) echo zedtabs ;;
+    dev.zed.Zed-Tabs-Test) echo zedtabs-test ;;
+    *) return 1 ;;
+  esac
+}
+
+urlencode() { python3 -I -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
+
+cmd="${1:-list}"
+
+if [ "$cmd" = "list" ]; then
+  sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  case "$sid" in *CLAUDE_SESSION_ID*) sid="${CLAUDE_CODE_SESSION_ID:-}";; esac
+  if [ -n "$sid" ] && root=$(session_root "$sid") && [ -d "$root" ]; then cd "$root"; fi
+  shopt -s nullglob
+  files=("$DIR"/*.md)
+  [ ${#files[@]} -eq 0 ] && { echo "No side threads in $PWD/$DIR"; exit 0; }
+  for f in "${files[@]}"; do
+    status=$(sed -n 's/^status: *//p' "$f" | head -1)
+    collected=$(sed -n 's/^collected: *//p' "$f" | head -1)
+    title=$(sed -n 's/^title: *//p' "$f" | head -1)
+    echo "[$status${collected:+, collected $collected}] $PWD/$f - $title"
+  done
+  exit 0
+fi
+
+[ "$cmd" = "new" ] || { echo "usage: spinoff.sh new <parent-session-id> <slug> <brief-file> | list" >&2; exit 2; }
+
+parent="${2:-}"; slug="${3:-}"; brief_file="${4:-}"
+case "$parent" in ""|*CLAUDE_SESSION_ID*) parent="${CLAUDE_CODE_SESSION_ID:-}";; esac
+[ -n "$parent" ] || { echo "No parent session id" >&2; exit 2; }
+[[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "slug must be kebab-case" >&2; exit 2; }
+[ -f "$brief_file" ] || { echo "brief file not found: $brief_file" >&2; exit 2; }
+
+if root=$(session_root "$parent") && [ -d "$root" ]; then
+  cd "$root"
+else
+  echo "Warning: could not find the folder session $parent belongs to; using $PWD" >&2
+fi
+
+mkdir -p "$DIR"
+# Keep side-thread notes out of git without touching tracked files.
+if gitdir=$(git rev-parse --git-dir 2>/dev/null); then
+  mkdir -p "$gitdir/info"
+  grep -qxF "$DIR/" "$gitdir/info/exclude" 2>/dev/null || echo "$DIR/" >> "$gitdir/info/exclude"
+fi
+
+file="$DIR/$slug.md"
+[ -e "$file" ] && { echo "A side thread named '$slug' already exists: $file" >&2; exit 1; }
+abs="$PWD/$file"
+title=$(head -1 "$brief_file")
+new=$(uuidgen | tr 'A-Z' 'a-z')
+
+{
+  echo "---"
+  echo "title: $title"
+  echo "status: open"
+  echo "started: $(date '+%Y-%m-%d %H:%M')"
+  echo "parent-session: $parent"
+  echo "side-session: $new"
+  echo "---"
+  echo
+  echo "## Brief"
+  echo
+  cat "$brief_file"
+  echo
+  echo "## Result"
+  echo
+  echo "_Not written yet._"
+} > "$file"
+
+kick="[Side thread: $slug] This conversation is now a spin-off copy of the main thread. The main thread carries on separately and cannot see anything said here.
+
+Topic of this side thread:
+$(cat "$brief_file")
+
+Rules for this side thread:
+- Stay on this topic. If the user drifts back to main-thread work, remind them once that this is the side thread.
+- Keep it short; the aim is one decision or one output, then wrap up.
+- When the topic is settled or the user says to wrap up, replace the Result section of $abs with the outcome, written for the main thread to read cold (decision, reasons, anything it must do next, paths to files produced), and change 'status: open' to 'status: done'. Then tell the user it is ready for the main thread to collect.
+
+Reply now with one short line confirming the topic. Do not use any tools in this reply."
+
+# Prefer the binary running this session; a different `claude` on PATH may be older.
+CLAUDE_BIN="${CLAUDE_CODE_EXECPATH:-claude}"
+[ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=claude
+if ! "$CLAUDE_BIN" -p --resume "$parent" --fork-session --session-id "$new" --name "side: $slug" "$kick" > "$DIR/.$slug.kickoff.log" 2>&1; then
+  echo "Fork failed; see $PWD/$DIR/.$slug.kickoff.log" >&2
+  rm -f "$file"
+  exit 1
+fi
+rm -f "$DIR/.$slug.kickoff.log"
+
+# A fork keeps references to the parent's subagent transcripts but not the
+# files, so loading it warns that subagent history could not be restored.
+parent_file=$(ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$parent.jsonl" 2>/dev/null | head -1)
+if [ -n "$parent_file" ] && [ -d "${parent_file%.jsonl}/subagents" ]; then
+  mkdir -p "$(dirname "$parent_file")/$new"
+  cp -R "${parent_file%.jsonl}/subagents" "$(dirname "$parent_file")/$new/" \
+    || echo "Warning: could not copy subagent history to the side thread" >&2
+fi
+
+echo "Side thread created: $new"
+echo "Notes file: $abs"
+if [ -n "${SPINOFF_NO_OPEN:-}" ]; then
+  echo "Not opened (SPINOFF_NO_OPEN set)."
+elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ] || [ "${TERM_PROGRAM:-}" = "vscode" ]; then
+  open "vscode://anthropic.claude-code/open?session=$new&prompt=$(urlencode "$title")" \
+    && echo "Opened in a new VS Code tab with the opening prompt filled in (not sent)."
+elif zed_scheme=$(zed_tabs_scheme); then
+  # Zed Tabs (custom Zed build) opens an existing Claude session as a new thread.
+  url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")"
+  if open "$url"; then
+    echo "Opened in Zed Tabs as a new thread (side: $slug)."
+  else
+    echo "Could not open Zed Tabs; resume with: CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude} claude --resume $new"
+  fi
+elif [ "$(uname)" = "Darwin" ] && [ -n "${SPINOFF_TERMINAL:-}" ]; then
+  # No editor link for this host (e.g. Zed): open a Terminal window resuming the fork.
+  bin=$(command -v claude || echo "$CLAUDE_BIN")
+  run="cd $(printf %q "$PWD") && CLAUDE_CONFIG_DIR=$(printf %q "${CLAUDE_CONFIG_DIR:-$HOME/.claude}") $(printf %q "$bin") --resume $new"
+  osascript - "$run" >/dev/null <<'OSA' && echo "Opened in a new Terminal window." || echo "Could not open Terminal; run: $run"
+on run argv
+  tell application "Terminal"
+    activate
+    do script (item 1 of argv)
+  end tell
+end run
+OSA
+else
+  if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    echo "Open it in another terminal with: CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR claude --resume $new"
+  else
+    echo "Open it in another terminal with: claude --resume $new"
+  fi
+fi

@@ -1,0 +1,29 @@
+# claude-skills
+
+Personal Claude Code skills, symlinked into the personal profile by `./install.sh`. See README.md.
+
+## Setup facts
+
+- **Two Claude profiles, kept separate on purpose.** Zed / Zed Tabs runs Claude with `CLAUDE_CONFIG_DIR=~/.claude-zed` (personal account). VS Code uses `~/.claude` (work account). These skills install into `~/.claude-zed/skills` only. The work profile has its own, older `spinoff` in `~/.claude/skills/spinoff`; don't change it from here unless asked.
+- **The repo is the source of truth.** `~/.claude-zed/skills/<name>` are symlinks to `skills/<name>` here. Edit here, never the installed copy.
+- **Zed Tabs** is the user's IDE: a custom Zed build from `~/projects/zed-ide` (GitHub `rob901/zed-ide`), built with `script/build-zed-tabs.sh`.
+  - Test changes with `--test`, which installs a side-by-side "Zed Tabs Test.app" with its own data dir.
+  - To ship a build, use `ZED_TABS_INSTALL_DIR=~/Downloads ... --no-build`; the user swaps it in by hand.
+  - Claude runs inside Zed Tabs, so quitting it ends the session.
+- **Zed Tabs link used by spinoff:** `zedtabs://agent/session?agent=claude-acp&id=<session>&cwd=<dir>&title=<t>&prompt=<text>`.
+  - It opens an existing Claude session as a new thread in the window that has `cwd`'s project open.
+  - `prompt` is pre-filled in the message box, never sent.
+  - The test app uses `zedtabs-test://`. spinoff.sh chooses the scheme from `__CFBundleIdentifier`.
+- **Git identity:** commit as `rob901 <49006418+rob901@users.noreply.github.com>`, never the work email. This repo's local git config already sets it.
+
+## How the user wants spinoff to work (agreed 2026-12-16, not built yet)
+
+- The **main thread** holds the overall idea and the TODO list. It gathers the context that side threads need.
+- **Side threads** do the building, and answer questions on specific topics.
+- The message in the main thread when a spinoff starts is far too long today. Keep it to a line or two.
+- The **recap after collecting** a side thread should highlight what was changed. It should add follow-up items to the main thread's TODO list, and new TODO items go at the top.
+
+## Working style
+
+- End every reply with a running TODO list of remaining items.
+- Commit only when asked, and then commit and push together. Leave changes uncommitted while the user is testing.
