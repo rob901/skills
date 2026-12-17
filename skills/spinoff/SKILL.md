@@ -28,13 +28,39 @@ Offer in a single closing line, such as "This could be a side thread - want me t
    bash "${CLAUDE_SKILL_DIR}/spinoff.sh" new "${CLAUDE_SESSION_ID}" <slug> <brief-file>
    ```
 
-   It forks this session, records the notes file, and opens the fork: in VS Code as a new tab with the opening prompt filled in but not sent, in Zed Tabs as a new agent thread via a `zedtabs://` link; otherwise it prints the command to give the user. The fork takes one model turn, so allow it a minute or two.
-4. Tell the user in one or two lines: the side thread is open, where its result will land, and that `/spinoff collect` brings it back. Then continue the main thread as if the tangent were parked. Do not work on the spun-off idea here.
+   It forks this session, records the notes file, and opens the fork: in VS Code as a new tab with the opening prompt filled in but not sent, in Zed Tabs as a new agent thread under this one via a `zedtabs://` link; otherwise it prints the command to give the user. The fork takes one model turn, so allow it a minute or two. It prints one line saying where the thread opened.
+4. Reply with one line, such as "Spun off **<slug>**; `/spinoff collect` brings it back." If the script could not open the thread, give its command instead. Do not repeat the brief, the notes path or the session id. If this conversation keeps a running TODO list, add the side thread to it and show the list as usual. Then continue the main thread as if the tangent were parked. Do not work on the spun-off idea here.
 
 ## Wrap up (inside a side thread)
 
-Replace the Result section of the notes file with the outcome, written for a reader who saw none of this chat: the decision or answer, the reasons that matter, what the main thread should do next, and paths to anything produced. Set `status: done`. Tell the user it is ready to collect and this chat can be closed.
+Replace the Result section of the notes file, written for a reader who saw none of this chat, in this shape:
+
+```markdown
+## Result
+
+**Outcome:** <the decision or answer, in one or two sentences>
+
+**Changed:**
+- <file path, or system/device>: <what changed, in one line; say if it is uncommitted>
+(or just "- Nothing changed.")
+
+**Follow-ups for the main thread:**
+- <one TODO item per line, most important first>
+(or just "- None.")
+
+**Details:** <reasons that matter, anything else the main thread needs, paths to files produced>
+```
+
+List every file, setting, service or device the side thread changed, including ones it changed and then reverted, if they are left in a different state. Set `status: done`. Tell the user it is ready to collect and this chat can be closed.
 
 ## Collect (main thread)
 
-Run `bash "${CLAUDE_SKILL_DIR}/spinoff.sh" list "${CLAUDE_SESSION_ID}"`. Read each thread that is `done` and not yet collected, give the user its result in a few lines, and fold it into the main work. Then add `collected: <date>` under its `status` line so it is not reported twice. Mention threads still `open` by name only.
+Run `bash "${CLAUDE_SKILL_DIR}/spinoff.sh" list "${CLAUDE_SESSION_ID}"`. For each thread that is `done` and not yet collected, read its notes file and recap it:
+
+- **Headline:** the slug and its outcome in one line.
+- **What changed:** each item from its Changed list, one line each, uncommitted ones marked. If nothing changed, say so in a few words.
+- Only then any detail the user needs in order to act.
+
+Add its follow-ups to the main thread's running TODO list, **at the top**, above existing items, and drop the item for the side thread itself. Show the updated list at the end of the reply. Older results without a Changed or Follow-ups section: work out both from the text.
+
+Then add `collected: <date>` under its `status` line so it is not reported twice. Mention threads still `open` by name only.

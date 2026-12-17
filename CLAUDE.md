@@ -6,6 +6,7 @@ Personal Claude Code skills (GitHub `rob901/skills`), symlinked into the persona
 
 - **Two Claude profiles, kept separate on purpose.** Zed / Zed Tabs runs Claude with `CLAUDE_CONFIG_DIR=~/.claude-zed` (personal account). VS Code uses `~/.claude` (work account). These skills install into `~/.claude-zed/skills` only. The work profile has its own, older `spinoff` in `~/.claude/skills/spinoff`; don't change it from here unless asked.
 - **The repo is the source of truth.** `~/.claude-zed/skills/<name>` are symlinks to `skills/<name>` here. Edit here, never the installed copy.
+- **Session-wide rules** live in `profile/CLAUDE.md`, linked as `~/.claude-zed/CLAUDE.md`, so they load at the start of every session in every project. Rules the user wants applied everywhere go there.
 - **Zed Tabs** is the user's IDE: a custom Zed build from `~/projects/zed-ide` (GitHub `rob901/zed-ide`), built with `script/build-zed-tabs.sh`.
   - Test changes with `--test`, which installs a side-by-side "Zed Tabs Test.app" with its own data dir.
   - To ship a build, use `ZED_TABS_INSTALL_DIR=~/Downloads ... --no-build`; the user swaps it in by hand.
@@ -17,7 +18,7 @@ Personal Claude Code skills (GitHub `rob901/skills`), symlinked into the persona
   - The test app uses `zedtabs-test://`. spinoff.sh chooses the scheme from `__CFBundleIdentifier`.
 - **Git identity:** commit as `rob901 <49006418+rob901@users.noreply.github.com>`, never the work email. This repo's local git config already sets it.
 
-## How the user wants spinoff to work (agreed 2026-12-16, not built yet)
+## How the user wants spinoff to work (agreed and built 2026-12-16)
 
 - The **main thread** holds the overall idea and the TODO list. It gathers the context that side threads need.
 - **Side threads** do the building, and answer questions on specific topics.
@@ -26,5 +27,4 @@ Personal Claude Code skills (GitHub `rob901/skills`), symlinked into the persona
 
 ## Working style
 
-- End every reply with a running TODO list of remaining items.
-- Commit only when asked, and then commit and push together. Leave changes uncommitted while the user is testing.
+The commit rules and the numbered TODO list are in `profile/CLAUDE.md`, which applies to every session.

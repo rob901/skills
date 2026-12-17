@@ -118,7 +118,21 @@ $(cat "$brief_file")
 Rules for this side thread:
 - Stay on this topic. If the user drifts back to main-thread work, remind them once that this is the side thread.
 - Keep it short; the aim is one decision or one output, then wrap up.
-- When the topic is settled or the user says to wrap up, replace the Result section of $abs with the outcome, written for the main thread to read cold (decision, reasons, anything it must do next, paths to files produced), and change 'status: open' to 'status: done'. Then tell the user it is ready for the main thread to collect.
+- When the topic is settled or the user says to wrap up, replace the Result section of $abs as below, written for the main thread to read cold, and change 'status: open' to 'status: done'. Then tell the user it is ready for the main thread to collect.
+
+## Result
+
+**Outcome:** <the decision or answer, in one or two sentences>
+
+**Changed:**
+- <file path, or system/device>: <what changed, in one line; say if it is uncommitted>
+(or just: - Nothing changed.)
+
+**Follow-ups for the main thread:**
+- <one TODO item per line, most important first>
+(or just: - None.)
+
+**Details:** <reasons that matter, anything else the main thread needs, paths to files produced>
 
 Reply now with one short line confirming the topic. Do not use any tools in this reply."
 
@@ -144,26 +158,25 @@ if [ -n "$parent_file" ] && [ -d "${parent_file%.jsonl}/subagents" ]; then
     || echo "Warning: could not copy subagent history to the side thread" >&2
 fi
 
-echo "Side thread created: $new"
-echo "Notes file: $abs"
+# Print one line: where the side thread opened, or how to open it.
 if [ -n "${SPINOFF_NO_OPEN:-}" ]; then
-  echo "Not opened (SPINOFF_NO_OPEN set)."
+  echo "Side thread $slug created ($new) but not opened (SPINOFF_NO_OPEN set)."
 elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ] || [ "${TERM_PROGRAM:-}" = "vscode" ]; then
   open "vscode://anthropic.claude-code/open?session=$new&prompt=$(urlencode "$title")" \
-    && echo "Opened in a new VS Code tab with the opening prompt filled in (not sent)."
+    && echo "Side thread $slug opened in a new VS Code tab."
 elif zed_scheme=$(zed_tabs_scheme); then
   # Zed Tabs (custom Zed build) opens an existing Claude session as a new thread.
   url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")&parent=$parent"
   if open "$url"; then
-    echo "Opened in Zed Tabs as a new thread (side: $slug)."
+    echo "Side thread $slug opened in Zed Tabs."
   else
-    echo "Could not open Zed Tabs; resume with: CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude} claude --resume $new"
+    echo "Side thread $slug created, but Zed Tabs did not open it; resume with: CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude} claude --resume $new"
   fi
 elif [ "$(uname)" = "Darwin" ] && [ -n "${SPINOFF_TERMINAL:-}" ]; then
   # No editor link for this host (e.g. Zed): open a Terminal window resuming the fork.
   bin=$(command -v claude || echo "$CLAUDE_BIN")
   run="cd $(printf %q "$PWD") && CLAUDE_CONFIG_DIR=$(printf %q "${CLAUDE_CONFIG_DIR:-$HOME/.claude}") $(printf %q "$bin") --resume $new"
-  osascript - "$run" >/dev/null <<'OSA' && echo "Opened in a new Terminal window." || echo "Could not open Terminal; run: $run"
+  osascript - "$run" >/dev/null <<'OSA' && echo "Side thread $slug opened in a new Terminal window." || echo "Side thread $slug created; open it with: $run"
 on run argv
   tell application "Terminal"
     activate
@@ -173,8 +186,8 @@ end run
 OSA
 else
   if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
-    echo "Open it in another terminal with: CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR claude --resume $new"
+    echo "Side thread $slug created; open it in another terminal with: CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR claude --resume $new"
   else
-    echo "Open it in another terminal with: claude --resume $new"
+    echo "Side thread $slug created; open it in another terminal with: claude --resume $new"
   fi
 fi
