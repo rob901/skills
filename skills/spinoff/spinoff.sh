@@ -125,7 +125,10 @@ Reply now with one short line confirming the topic. Do not use any tools in this
 # Prefer the binary running this session; a different `claude` on PATH may be older.
 CLAUDE_BIN="${CLAUDE_CODE_EXECPATH:-claude}"
 [ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=claude
-if ! "$CLAUDE_BIN" -p --resume "$parent" --fork-session --session-id "$new" --name "side: $slug" "$kick" > "$DIR/.$slug.kickoff.log" 2>&1; then
+# The editor opens the fork in the permission mode its last turn ran in, so run
+# the kickoff turn in auto mode (SPINOFF_PERMISSION_MODE overrides).
+if ! "$CLAUDE_BIN" -p --resume "$parent" --fork-session --session-id "$new" --name "side: $slug" \
+    --permission-mode "${SPINOFF_PERMISSION_MODE:-auto}" "$kick" > "$DIR/.$slug.kickoff.log" 2>&1; then
   echo "Fork failed; see $PWD/$DIR/.$slug.kickoff.log" >&2
   rm -f "$file"
   exit 1
