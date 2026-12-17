@@ -1,6 +1,6 @@
 # claude-skills
 
-Personal Claude Code skills, symlinked into the personal profile by `./install.sh`. See README.md.
+Personal Claude Code skills (GitHub `rob901/skills`), symlinked into the personal profile by `./install.sh`. See README.md.
 
 ## Setup facts
 
@@ -10,9 +10,10 @@ Personal Claude Code skills, symlinked into the personal profile by `./install.s
   - Test changes with `--test`, which installs a side-by-side "Zed Tabs Test.app" with its own data dir.
   - To ship a build, use `ZED_TABS_INSTALL_DIR=~/Downloads ... --no-build`; the user swaps it in by hand.
   - Claude runs inside Zed Tabs, so quitting it ends the session.
-- **Zed Tabs link used by spinoff:** `zedtabs://agent/session?agent=claude-acp&id=<session>&cwd=<dir>&title=<t>&prompt=<text>`.
+- **Zed Tabs link used by spinoff:** `zedtabs://agent/session?agent=claude-acp&id=<session>&cwd=<dir>&title=<t>&prompt=<text>&parent=<session>`.
   - It opens an existing Claude session as a new thread in the window that has `cwd`'s project open.
   - `prompt` is pre-filled in the message box, never sent.
+  - `parent` puts the new thread's sidebar row directly under the parent thread's row, saved as part of the user's manual row order. Other new rows still appear at the top.
   - The test app uses `zedtabs-test://`. spinoff.sh chooses the scheme from `__CFBundleIdentifier`.
 - **Git identity:** commit as `rob901 <49006418+rob901@users.noreply.github.com>`, never the work email. This repo's local git config already sets it.
 

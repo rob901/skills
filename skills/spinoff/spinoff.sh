@@ -150,7 +150,7 @@ elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ] || [ "${TERM_PROGRAM:-}
     && echo "Opened in a new VS Code tab with the opening prompt filled in (not sent)."
 elif zed_scheme=$(zed_tabs_scheme); then
   # Zed Tabs (custom Zed build) opens an existing Claude session as a new thread.
-  url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")"
+  url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")&parent=$parent"
   if open "$url"; then
     echo "Opened in Zed Tabs as a new thread (side: $slug)."
   else
