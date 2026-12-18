@@ -6,6 +6,7 @@ Personal Claude Code skills, plus the rules loaded at the start of every session
 |---|---|
 | [`spinoff`](skills/spinoff/SKILL.md) | Spins a tangent off into a side thread: a forked copy of the conversation that opens as its own chat (a new tab in VS Code or Zed Tabs) and hands back one written result. |
 | [`conversation`](skills/conversation/SKILL.md) | Changes how Claude chats for the rest of a session: `brief`/`detailed`, `discuss`/`act`, `teach`, `walkthrough` (no code in messages; one line per changed file and why), `normal` to reset. |
+| [`security-check`](skills/security-check/SKILL.md) | Before commit and push: scans the uncommitted changes for secrets, key files, personal details and the wrong git identity, reviews the changed code and config, and gives a go / no-go. `.` or a folder checks just that folder; `--all` checks every file, not just the changes. |
 
 ## Session rules
 
