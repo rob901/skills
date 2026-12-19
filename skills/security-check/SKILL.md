@@ -26,7 +26,7 @@ Changes only by default; `--all` checks every file in the folder, committed or n
 
 It prints `BLOCK` and `WARN` lines and a `SUMMARY`. Secret values are masked; never print one in full in a reply, and never copy one into a file.
 
-- **BLOCK** lines are near-certain problems: a real-looking key or token, a key or state file, an unencrypted Ansible vault, or commits that would carry an email other than the GitHub noreply address.
+- **BLOCK** lines are near-certain problems: a real-looking key or token, a key or state file, an unencrypted Ansible vault, or commits that would carry an email other than the expected one (the GitHub noreply address, unless `SECURITY_CHECK_EMAIL_SUFFIX` sets another ending, as the work profile does).
 - **WARN** lines need a judgement: literal passwords, email addresses, MAC addresses, large files, files tracked despite `.gitignore`.
 
 Open each finding's line and decide whether it is real. A test fixture, an example file or a documented placeholder is not a problem; say so in a few words and move on. In zed-ide, upstream Zed code has many fake keys and test emails; only findings in changed lines matter there.

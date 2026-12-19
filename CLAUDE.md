@@ -4,7 +4,7 @@ Personal Claude Code skills (GitHub `rob901/skills`), symlinked into the persona
 
 ## Setup facts
 
-- **Two Claude profiles, kept separate on purpose.** Zed / Zed Tabs runs Claude with `CLAUDE_CONFIG_DIR=~/.claude-zed` (personal account). VS Code uses `~/.claude` (work account). These skills install into `~/.claude-zed/skills` only. The work profile has its own, older `spinoff` in `~/.claude/skills/spinoff`; don't change it from here unless asked.
+- **Two Claude profiles, kept separate on purpose.** Zed / Zed Tabs runs Claude with `CLAUDE_CONFIG_DIR=~/.claude-zed` (personal account). VS Code uses `~/.claude` (work account). `./install.sh` links the skills into `~/.claude-zed`. `./install.sh --work` puts separate **copies** of every skill into `~/.claude/skills`, plus `profile/work/CLAUDE.md` as `~/.claude/CLAUDE.md` (no hooks); re-run it to update the work copies. The work profile's `settings.json` sets `SECURITY_CHECK_EMAIL_SUFFIX` to the work email domain so security-check accepts work commits; keep that domain out of this repo.
 - **The repo is the source of truth.** `~/.claude-zed/skills/<name>` are symlinks to `skills/<name>` here. Edit here, never the installed copy.
 - **Session-wide rules** live in `profile/CLAUDE.md`, linked as `~/.claude-zed/CLAUDE.md`, so they load at the start of every session in every project. Rules the user wants applied everywhere go there.
 - **Zed Tabs** is the user's IDE: a custom Zed build from `~/projects/zed-ide` (GitHub `rob901/zed-ide`), built with `script/build-zed-tabs.sh`.

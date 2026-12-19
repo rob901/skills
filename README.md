@@ -12,14 +12,42 @@ Personal Claude Code skills, plus the rules loaded at the start of every session
 
 [`profile/CLAUDE.md`](profile/CLAUDE.md) is installed as the profile's `CLAUDE.md`, which Claude Code loads at the start of every session in every project. Add rules there that should always apply.
 
+## Hooks
+
+Scripts in [`profile/hooks/`](profile/hooks/) are linked into `<profile>/hooks/`. Claude Code runs them from hooks set in `<profile>/settings.json`, which stays a local file (Claude Code writes to it), so add the hook there by hand on a new machine.
+
+- `security-check-gate.sh`: before any `git commit` or `git push` Claude runs, it scans that repo with the [`security-check`](skills/security-check/SKILL.md) scanner. Blocking findings stop the command; warnings are shown and the command goes ahead. Its `settings.json` entry:
+
+  ```json
+  {
+    "hooks": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            {
+              "type": "command",
+              "if": "Bash(*git*)",
+              "command": "\"$HOME/.claude-zed/hooks/security-check-gate.sh\"",
+              "timeout": 60,
+              "statusMessage": "security-check before git commit/push"
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
 ## Install
 
 ```sh
-./install.sh                    # links the skills and profile/CLAUDE.md into ~/.claude-zed (personal profile)
-./install.sh ~/.claude          # or into another profile
+./install.sh                    # links the skills, profile/CLAUDE.md and hooks into ~/.claude-zed (personal profile)
+./install.sh <config dir>       # or links them into another profile
+./install.sh --work             # copies the skills and profile/work/CLAUDE.md into ~/.claude (work profile)
 ```
 
-Skills are symlinked, so edits here take effect in the next message that loads the skill; there is nothing to reinstall. Existing skill folders with the same name are moved to `<profile>/skills-backup-<date>/`, never deleted.
+Linked skills follow the repo, so edits here take effect in the next message that loads the skill; there is nothing to reinstall. The work profile gets separate copies instead: run `./install.sh --work` again to update them. In the work profile, set `SECURITY_CHECK_EMAIL_SUFFIX` in `~/.claude/settings.json` (`"env"`) to the work email domain, so security-check accepts work commits. Anything already in the way is moved to `<profile>/skills-backup-<date>/`, never deleted.
 
 ## Notes
 

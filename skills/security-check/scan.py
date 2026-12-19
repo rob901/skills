@@ -179,14 +179,17 @@ class Scan:
 
     def check_identity(self):
         # GIT_AUTHOR_EMAIL / GIT_COMMITTER_EMAIL (set by Zed for Claude) win over git config.
+        # SECURITY_CHECK_EMAIL_SUFFIX sets the expected address ending, e.g. a work
+        # domain in the work profile's settings.json; the default is GitHub noreply.
+        expected = os.environ.get("SECURITY_CHECK_EMAIL_SUFFIX") or "@users.noreply.github.com"
         config_email = git(self.repo, "config", "user.email", check=False).strip()
         for role in ("AUTHOR", "COMMITTER"):
             email = os.environ.get(f"GIT_{role}_EMAIL") or config_email
             if not email:
                 self.add("BLOCK", "git identity", f"no {role.lower()} email set for this repo")
-            elif not email.endswith("@users.noreply.github.com"):
+            elif not email.lower().endswith(expected.lower()):
                 self.add("BLOCK", "git identity",
-                         f"commits would be made with {role.lower()} {email}, not the GitHub noreply address")
+                         f"commits would be made with {role.lower()} {email}, not an address ending in {expected}")
 
     def check_ignored_but_tracked(self, pathspec, only=None):
         for path in git(self.repo, "ls-files", "-ci", "--exclude-standard", "--", *pathspec).splitlines():
