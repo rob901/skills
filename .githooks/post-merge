@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refresh the work profile's copies of the skills after each pull or merge.
+cd "$(git rev-parse --show-toplevel)" && ./install.sh --work >/dev/null \
+  || echo "post-merge: ./install.sh --work failed; run it by hand" >&2
+exit 0

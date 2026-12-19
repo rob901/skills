@@ -47,7 +47,7 @@ Scripts in [`profile/hooks/`](profile/hooks/) are linked into `<profile>/hooks/`
 ./install.sh --work             # copies the skills and profile/work/CLAUDE.md into ~/.claude (work profile)
 ```
 
-Linked skills follow the repo, so edits here take effect in the next message that loads the skill; there is nothing to reinstall. The work profile gets separate copies instead: run `./install.sh --work` again to update them. In the work profile, set `SECURITY_CHECK_EMAIL_SUFFIX` in `~/.claude/settings.json` (`"env"`) to the work email domain, so security-check accepts work commits. Anything already in the way is moved to `<profile>/skills-backup-<date>/`, never deleted.
+Linked skills follow the repo, so edits here take effect in the next message that loads the skill; there is nothing to reinstall. The work profile gets separate copies instead. The git hooks in `.githooks/` refresh them after every commit and pull here; turn them on once per clone with `git config core.hooksPath .githooks`, or run `./install.sh --work` by hand. Copies it made are replaced without a backup. In the work profile, set `SECURITY_CHECK_EMAIL_SUFFIX` in `~/.claude/settings.json` (`"env"`) to the work email domain, so security-check accepts work commits. Anything already in the way is moved to `<profile>/skills-backup-<date>/`, never deleted.
 
 ## Notes
 

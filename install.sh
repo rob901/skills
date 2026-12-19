@@ -10,7 +10,9 @@
 # profile/hooks/, and every skill in skills/.
 #
 # The work install copies instead, so the work profile has its own separate
-# files that edits here do not touch until ./install.sh --work is run again.
+# files that edits here do not touch until ./install.sh --work runs again.
+# The git hooks in .githooks/ run it after every commit and pull here
+# (enable once per clone with: git config core.hooksPath .githooks).
 # It gets profile/work/CLAUDE.md and every skill, but no hooks.
 #
 # Anything already in the way that differs is moved aside to
@@ -49,16 +51,26 @@ link() {
   echo "linked   $name -> $src"
 }
 
-# Copies $1 (file or folder) to $2, replacing an older copy.
+# Copies $1 (file or folder) to $2, replacing an older copy. Folders copied
+# here get a marker file, so a later run replaces them without a backup;
+# anything else in the way is backed up first.
+marker=".installed-by-claude-skills"
+mark() { echo "Copy of $1, made by install.sh --work; replaced on the next run." > "$2/$marker"; }
 copy() {
   local src="$1" dest="$2" name
   name="$(basename "$dest")"
-  if [ ! -L "$dest" ] && [ -e "$dest" ] && diff -rq "$src" "$dest" >/dev/null 2>&1; then
+  if [ ! -L "$dest" ] && [ -e "$dest" ] && diff -rq -x "$marker" "$src" "$dest" >/dev/null 2>&1; then
+    [ -d "$dest" ] && [ ! -e "$dest/$marker" ] && mark "$src" "$dest"
     echo "ok       $name"
     return
   fi
-  if [ -e "$dest" ] || [ -L "$dest" ]; then back_up "$dest"; fi
+  if [ -d "$dest" ] && [ ! -L "$dest" ] && [ -e "$dest/$marker" ]; then
+    rm -rf "$dest"
+  elif [ -e "$dest" ] || [ -L "$dest" ]; then
+    back_up "$dest"
+  fi
   cp -R "$src" "$dest"
+  if [ -d "$dest" ]; then mark "$src" "$dest"; fi
   echo "copied   $name"
 }
 
