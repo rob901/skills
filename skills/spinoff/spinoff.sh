@@ -45,6 +45,28 @@ zed_tabs_scheme() {
   esac
 }
 
+# Brings the VS Code window that has folder $1 open to the front. Fails, doing
+# nothing, unless a window is registered with exactly that folder (the extension
+# writes one lock file per window) and the `code` command can be found.
+vscode_focus_window() {
+  python3 -I - "$1" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" <<'PY' || return 1
+import glob, json, os, sys
+want = os.path.realpath(sys.argv[1])
+for f in glob.glob(os.path.join(sys.argv[2], "ide", "*.lock")):
+    try:
+        folders = json.load(open(f)).get("workspaceFolders", [])
+    except Exception:
+        continue
+    if any(os.path.realpath(x) == want for x in folders):
+        sys.exit(0)
+sys.exit(1)
+PY
+  local code_bin
+  code_bin=$(command -v code 2>/dev/null) || code_bin="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+  [ -x "$code_bin" ] || return 1
+  "$code_bin" "$1" >/dev/null 2>&1
+}
+
 urlencode() { python3 -I -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
 
 cmd="${1:-list}"
@@ -162,8 +184,21 @@ fi
 if [ -n "${SPINOFF_NO_OPEN:-}" ]; then
   echo "Side thread $slug created ($new) but not opened (SPINOFF_NO_OPEN set)."
 elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ] || [ "${TERM_PROGRAM:-}" = "vscode" ]; then
+  # A vscode:// link carries no window: VS Code hands it to whichever window was
+  # focused last, and the fork above takes a minute or two, long enough for the user
+  # to have clicked into another window. So bring this session's window forward
+  # first. `code <folder>` focuses the window that already has the folder open; it
+  # is only run when a window is known to have exactly this folder open, because
+  # for any other folder it would open a new window.
+  where="a new VS Code tab"
+  if vscode_focus_window "$PWD"; then
+    sleep "${SPINOFF_FOCUS_DELAY:-1.5}"
+    where="a new tab in this session's VS Code window"
+  else
+    echo "Note: could not bring this session's VS Code window forward; the tab opens in the window used last." >&2
+  fi
   open "vscode://anthropic.claude-code/open?session=$new&prompt=$(urlencode "$title")" \
-    && echo "Side thread $slug opened in a new VS Code tab."
+    && echo "Side thread $slug opened in $where."
 elif zed_scheme=$(zed_tabs_scheme); then
   # Zed Tabs (custom Zed build) opens an existing Claude session as a new thread.
   url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")&parent=$parent"
