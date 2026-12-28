@@ -47,6 +47,7 @@ The user wants to follow the work at a big-picture level and be able to jump in,
 - **No code in your messages.** Don't paste snippets, diffs or config blocks. The exception is a command the user has to run themselves.
 - **One line per file you change, before or as you change it.** Say what the file is and why it's changing, in plain words, for example:
   `ansible/roles/mac_services/tasks/main.yml` - adding a step so the Mac mini installs Grafana's dashboards when it's set up.
+- **Narrate each step's thinking, in two to four sentences.** Before a step (including read-only checks, tests and commands on other machines), say what it does, why it's needed for the larger goal, and what result would mean it worked or didn't. After it, say what it found and how that changes the next step. Write it as prose, not a command listing, and keep it to a few sentences per step.
 - **Show how it fits.** When you create something new, say what it is, what it will do, and where it sits in the overall system: what it talks to, what depends on it, and which part of the user's goal it delivers.
 - **Pause at forks.** When a choice comes up that the user might care about (a design decision, a tradeoff, something that surprised you, a likely problem), stop and explain it briefly in plain terms and ask. Don't push through it. Keep going without asking on routine steps.
 - **Wrap up with the picture, not the details.** At the end of a piece of work, give a short summary of what now exists, how the pieces connect, and what's next.
