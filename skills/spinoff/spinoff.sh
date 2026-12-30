@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # spinoff.sh - side threads for a Claude Code conversation.
-#   spinoff.sh new <parent-session-id> <slug> <brief-file>   fork the session, open it
+#   spinoff.sh new <parent-session-id> <slug> <brief-file> [todo-number]
+#                                                             fork the session, open it
 #   spinoff.sh list [session-id]                              show side threads + status
 set -euo pipefail
 
@@ -87,12 +88,14 @@ if [ "$cmd" = "list" ]; then
   exit 0
 fi
 
-[ "$cmd" = "new" ] || { echo "usage: spinoff.sh new <parent-session-id> <slug> <brief-file> | list" >&2; exit 2; }
+[ "$cmd" = "new" ] || { echo "usage: spinoff.sh new <parent-session-id> <slug> <brief-file> [todo-number] | list" >&2; exit 2; }
 
-parent="${2:-}"; slug="${3:-}"; brief_file="${4:-}"
+parent="${2:-}"; slug="${3:-}"; brief_file="${4:-}"; todo="${5:-}"; todo="${todo#\#}"
 case "$parent" in ""|*CLAUDE_SESSION_ID*) parent="${CLAUDE_CODE_SESSION_ID:-}";; esac
 [ -n "$parent" ] || { echo "No parent session id" >&2; exit 2; }
 [[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "slug must be kebab-case" >&2; exit 2; }
+[ -z "$todo" ] || [[ "$todo" =~ ^[0-9]+[a-z]?$ ]] || { echo "todo number must look like 3 or 3b" >&2; exit 2; }
+name="side${todo:+ #$todo}: $slug"
 [ -f "$brief_file" ] || { echo "brief file not found: $brief_file" >&2; exit 2; }
 
 if root=$(session_root "$parent") && [ -d "$root" ]; then
@@ -117,6 +120,7 @@ new=$(uuidgen | tr 'A-Z' 'a-z')
 {
   echo "---"
   echo "title: $title"
+  [ -z "$todo" ] || echo "todo: $todo"
   echo "status: open"
   echo "started: $(date '+%Y-%m-%d %H:%M')"
   echo "parent-session: $parent"
@@ -163,7 +167,7 @@ CLAUDE_BIN="${CLAUDE_CODE_EXECPATH:-claude}"
 [ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=claude
 # The editor opens the fork in the permission mode its last turn ran in, so run
 # the kickoff turn in auto mode (SPINOFF_PERMISSION_MODE overrides).
-if ! "$CLAUDE_BIN" -p --resume "$parent" --fork-session --session-id "$new" --name "side: $slug" \
+if ! "$CLAUDE_BIN" -p --resume "$parent" --fork-session --session-id "$new" --name "$name" \
     --permission-mode "${SPINOFF_PERMISSION_MODE:-auto}" "$kick" > "$DIR/.$slug.kickoff.log" 2>&1; then
   echo "Fork failed; see $PWD/$DIR/.$slug.kickoff.log" >&2
   rm -f "$file"
@@ -201,7 +205,7 @@ elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ] || [ "${TERM_PROGRAM:-}
     && echo "Side thread $slug opened in $where."
 elif zed_scheme=$(zed_tabs_scheme); then
   # Zed Tabs (custom Zed build) opens an existing Claude session as a new thread.
-  url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "side: $slug")&prompt=$(urlencode "$title")&parent=$parent"
+  url="$zed_scheme://agent/session?agent=${SPINOFF_ZED_AGENT:-claude-acp}&id=$new&cwd=$(urlencode "$PWD")&title=$(urlencode "$name")&prompt=$(urlencode "$title")&parent=$parent"
   if open "$url"; then
     echo "Side thread $slug opened in Zed Tabs."
   else
